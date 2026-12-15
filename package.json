@@ -38,7 +38,8 @@
     "test:dependency-policy": "node build-tests/dependency-policy.test.cjs",
     "check:bun-version": "node scripts/check-bun-version.mjs",
     "test:bun-version": "node --test build-tests/bun-version.test.mjs",
-    "format:check": "bun fmt --check \"**/*.{ts,tsx,md}\""
+    "format:check": "bun fmt --check \"**/*.{ts,tsx,md}\"",
+    "test:release": "node --test build-tests/release.test.mjs"
   },
   "author": {
     "name": "Ally Murray",
@@ -46,7 +47,7 @@
     "organization": false
   },
   "dependencies": {
-    "@http-client-toolkit/core": "5.0.2",
+    "@http-client-toolkit/core": "5.0.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -149,7 +150,8 @@
     "unrs-resolver"
   ],
   "overrides": {
-    "yaml@<2.8.3": "^2.8.3"
+    "yaml@<2.8.3": "^2.8.3",
+    "css-what": "8.1.0"
   },
   "workspaces": [
     "."

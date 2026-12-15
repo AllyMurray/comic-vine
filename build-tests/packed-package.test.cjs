@@ -16,13 +16,19 @@ const { resolve, join } = require('node:path');
 const root = resolve(__dirname, '..');
 const temporary = mkdtempSync(join(tmpdir(), 'comic-vine-consumer-'));
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-const tarball = join(temporary, 'comic-vine-sdk.tgz');
+const tarballFlag = process.argv.indexOf('--tarball');
+const tarball =
+  tarballFlag === -1
+    ? join(temporary, 'comic-vine-sdk.tgz')
+    : resolve(process.argv[tarballFlag + 1]);
 
 try {
-  execFileSync('bun', ['pm', 'pack', '--filename', tarball], {
-    cwd: root,
-    stdio: 'inherit',
-  });
+  if (tarballFlag === -1) {
+    execFileSync('bun', ['pm', 'pack', '--filename', tarball], {
+      cwd: root,
+      stdio: 'inherit',
+    });
+  }
   writeFileSync(
     join(temporary, 'package.json'),
     JSON.stringify({

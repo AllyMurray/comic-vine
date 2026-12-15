@@ -120,4 +120,4 @@ This is a single-package TypeScript library (`comic-vine-sdk`) for the Comic Vin
 
 ### Required CI and release pushes
 
-Main requires both validation matrix jobs, docs, and both dependency inventory jobs, all emitted for every PR. Do not require release, deployment, scheduled audit, or path-filtered jobs. The separate required-check ruleset permits deploy-key pushes so the release workflow can atomically push its generated version commit and tag using `RELEASE_DEPLOY_KEY`. Keep write deploy keys restricted to release automation; the original no-deletion/no-force-push ruleset has no bypass.
+Main requires both validation matrix jobs, docs, and both dependency inventory jobs, all emitted for every PR. Do not require release, deployment, scheduled audit, or path-filtered jobs. Release version changes go through ordinary pull requests. Publish only from merged version commits after CI succeeds on that commit, and push the tag before npm publication. The release workflow uses GITHUB_TOKEN and does not require a deploy key. See RELEASING.md for preparation and recovery.
