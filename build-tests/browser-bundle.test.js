@@ -6,17 +6,8 @@
 import { build } from 'esbuild';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { readFileSync } from 'fs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-
-// Read package.json dependencies so we can externalize them.
-// The SDK ships as a library — consumers bundle deps themselves.
-// This test validates that *our* code introduces no Node-specific APIs.
-const pkg = JSON.parse(
-  readFileSync(resolve(__dirname, '../package.json'), 'utf8'),
-);
-const external = Object.keys(pkg.dependencies || {});
 
 async function testBrowserBundle() {
   console.log('Testing browser bundleability...');
@@ -29,7 +20,6 @@ async function testBrowserBundle() {
       format: 'iife',
       write: false,
       logLevel: 'silent',
-      external,
     });
 
     if (!result.outputFiles || result.outputFiles.length === 0) {

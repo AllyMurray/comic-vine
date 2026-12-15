@@ -2,169 +2,161 @@ name: release
 
 on:
   push:
-    branches:
-      - main
-  workflow_dispatch: {}
-
-permissions:
-  contents: read
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      recovery_run_id:
+        description: Release run ID whose exact saved tarball should be resumed
+        required: false
+        type: string
+      publish_existing:
+        description: Publish the current merged version without preparing a release PR
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: release-main
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   security:
+    if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/dependency-security.yml
 
   release:
+    if: github.ref == 'refs/heads/main'
     needs: security
     runs-on: ubuntu-latest
     outputs:
       docs_ref: ${{ steps.docs.outputs.ref }}
     permissions:
       contents: write
+      actions: read
       id-token: write
     env:
       CI: 'true'
+      HUSKY: '0'
+      RECOVERY_RUN_ID: ${{ inputs.recovery_run_id }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-          # A repository deploy key can bypass required checks for generated
-          # release commits. GITHUB_TOKEN cannot bypass a personal-repo ruleset.
-          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
       - name: Configure git
         run: |
-          AUTHOR_NAME=$(git log -1 --pretty=format:'%an')
-          AUTHOR_EMAIL=$(git log -1 --pretty=format:'%ae')
-          echo "Setting git config to: $AUTHOR_NAME <$AUTHOR_EMAIL>"
-          git config user.name "$AUTHOR_NAME"
-          git config user.email "$AUTHOR_EMAIL"
+          echo "RELEASE_DIR=$RUNNER_TEMP/release-candidate" >> "$GITHUB_ENV"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
       - name: Setup Node.js
         uses: actions/setup-node@v7.2.0
         with:
           node-version: 26.x
-          registry-url: 'https://registry.npmjs.org'
+          registry-url: https://registry.npmjs.org
 
       - name: Set up pinned Bun
         run: npm install --global "bun@$(cat "$GITHUB_WORKSPACE/.bun-version")"
 
+      - name: Decide release mode
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          PUBLISH_EXISTING: ${{ inputs.publish_existing }}
+        run: node scripts/release.mjs mode
+
+      - name: Restore saved release candidate
+        if: env.RELEASE_MODE == 'recover'
+        run: node scripts/release.mjs recover
+
+      - name: Audit restored release candidate
+        if: env.RELEASE_MODE == 'recover'
+        run: |
+          bun audit
+          bun audit --cwd docs-site
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build
+      - name: Prepare version changes for a release pull request
+        if: env.RELEASE_MODE == 'prepare'
+        run: node scripts/release.mjs prepare
+
+      - name: Audit versioned release candidate
+        if: env.RELEASE_ACTIVE == 'true' && env.RELEASE_MODE != 'recover'
+        run: bun audit
+
+      - name: Build versioned package
+        if: env.RELEASE_ACTIVE == 'true'
         run: bun run build
 
-      - name: Test
+      - name: Test build artifacts
+        if: env.RELEASE_ACTIVE == 'true'
+        run: bun run test:build:artifacts
+
+      - name: Unit tests
+        if: env.RELEASE_ACTIVE == 'true'
         run: bun run test
 
-      - name: Test Build Artifacts
-        run: bun run test:build
+      - name: Pack release and save exact commit
+        if: env.RELEASE_ACTIVE == 'true' && env.RELEASE_MODE != 'recover'
+        run: node scripts/release.mjs stage
 
-      - name: Prepare runtime dependency Changeset
-        run: node scripts/prepare-runtime-release.mjs
+      - name: Test the exact release tarball
+        if: env.RELEASE_ACTIVE == 'true'
+        run: bun run test:package --tarball "$RELEASE_DIR/package.tgz"
 
-      - name: Check for changesets
-        id: changesets
-        run: |
-          CHANGESET_COUNT=$(node --input-type=module -e "import { readdirSync } from 'node:fs'; console.log(readdirSync('.changeset').filter(name => name.endsWith('.md') && name !== 'README.md').length)")
-          echo "count=$CHANGESET_COUNT"
-          if [ "$CHANGESET_COUNT" -gt 0 ]; then
-            echo "has_changesets=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_changesets=false" >> "$GITHUB_OUTPUT"
-            echo "No changesets found, skipping publish"
-          fi
+      # This must succeed before npm publishing. Recovery downloads the original
+      # artifact; it never overwrites it or repacks the version being recovered.
+      - name: Save recovery artifact
+        if: env.RELEASE_ACTIVE == 'true' && env.RELEASE_MODE == 'publish'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release-candidate
+          path: |
+            ${{ env.RELEASE_DIR }}/package.tgz
+            ${{ env.RELEASE_DIR }}/release.bundle
+            ${{ env.RELEASE_DIR }}/release.json
+          if-no-files-found: error
+          retention-days: 90
 
-      - name: Version packages
-        if: steps.changesets.outputs.has_changesets == 'true'
-        run: |
-          bunx changeset version
-          git add .
-          HUSKY=0 git commit -m "chore: release packages"
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Prepare release pull request branch and link
+        if: env.RELEASE_ACTIVE == 'true' && env.RELEASE_MODE == 'prepare'
+        run: node scripts/release.mjs prepare-pr
 
-      - name: Read release metadata
-        if: steps.changesets.outputs.has_changesets == 'true'
-        run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_NAME=$(node -p "require('./package.json').name")
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> "$GITHUB_ENV"
-          echo "PACKAGE_NAME=$PACKAGE_NAME" >> "$GITHUB_ENV"
-          echo "RELEASE_TAG=$PACKAGE_NAME@$PACKAGE_VERSION" >> "$GITHUB_ENV"
+      - name: Wait for CI on the merged release commit
+        if: env.RELEASE_ACTIVE == 'true' && env.RELEASE_MODE != 'prepare'
+        run: node scripts/release.mjs validate-ci
 
       - name: Update npm for trusted publishing
-        if: steps.changesets.outputs.has_changesets == 'true'
+        if: env.RELEASE_ACTIVE == 'true' && env.RELEASE_MODE != 'prepare'
         run: npm install -g npm@latest
 
-      - name: Check if package version already exists on npm
-        id: npm_package
-        if: steps.changesets.outputs.has_changesets == 'true'
-        run: |
-          if npm view "$PACKAGE_NAME@$PACKAGE_VERSION" version >/dev/null 2>&1; then
-            echo "already_published=true" >> "$GITHUB_OUTPUT"
-            echo "Package version already exists on npm, skipping publish"
-          else
-            echo "already_published=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Publish packages
-        if: steps.changesets.outputs.has_changesets == 'true' && steps.npm_package.outputs.already_published != 'true'
-        # Pack with Bun to resolve catalog references; npm retains trusted publishing.
-        run: |
-          bun pm pack --filename "$RUNNER_TEMP/comic-vine-sdk.tgz"
-          npm publish "$RUNNER_TEMP/comic-vine-sdk.tgz" --provenance --access public
-
-      - name: Create release tag
-        if: steps.changesets.outputs.has_changesets == 'true'
-        run: git tag "$RELEASE_TAG"
-
-      - name: Push release commit and tag atomically
-        if: steps.changesets.outputs.has_changesets == 'true'
-        run: |
-          git push --atomic origin HEAD:main "$RELEASE_TAG"
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Check if GitHub release already exists
-        id: github_release
-        if: steps.changesets.outputs.has_changesets == 'true'
-        run: |
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "already_exists=true" >> "$GITHUB_OUTPUT"
-            echo "GitHub release already exists, skipping creation"
-          else
-            echo "already_exists=false" >> "$GITHUB_OUTPUT"
-          fi
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Create GitHub Release
-        if: steps.changesets.outputs.has_changesets == 'true' && steps.github_release.outputs.already_exists != 'true'
-        run: |
-          echo "Creating GitHub release for $RELEASE_TAG"
-          gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --generate-notes
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish and finalize release
+        if: env.RELEASE_ACTIVE == 'true' && env.RELEASE_MODE != 'prepare'
+        run: node scripts/release.mjs publish
 
       - name: Select documentation deployment
         id: docs
         env:
-          HAS_CHANGESETS: ${{ steps.changesets.outputs.has_changesets }}
           EVENT_NAME: ${{ github.event_name }}
           BEFORE_SHA: ${{ github.event.before }}
         run: |
-          # Every package release refreshes Pages from the release commit.
-          # Docs-only changes also deploy, once the release job has succeeded.
-          if [ "$HAS_CHANGESETS" = 'true' ] || [ "$EVENT_NAME" = 'workflow_dispatch' ] \
+          # Recovery may finalize an older release after main has advanced.
+          # Deploy current main in that case, rather than roll Pages back.
+          if [ "$RELEASE_MODE" = 'recover' ]; then
+            git fetch origin main
+            echo "ref=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+          elif [ "$RELEASE_ACTIVE" = 'true' ] || [ "$EVENT_NAME" = 'workflow_dispatch' ] \
             || [ -z "$BEFORE_SHA" ] || [[ "$BEFORE_SHA" =~ ^0+$ ]] \
             || ! git diff --quiet "$BEFORE_SHA" HEAD -- docs-site/ .github/workflows/deploy-docs.yml; then
-            echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            # Preparation has an unmerged local version commit. Deploy the
+            # triggering main commit, never that release-PR candidate.
+            echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
           fi
 
   docs:
