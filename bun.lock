@@ -10,7 +10,7 @@
       },
       "devDependencies": {
         "@changesets/cli": "^3.0.3",
-        "@http-client-toolkit/store-memory": "5.0.2",
+        "@http-client-toolkit/store-memory": "5.0.3",
         "@size-limit/file": "^14.3.0",
         "@types/bun": "1.4.5",
         "@types/node": "26.6.12",
@@ -152,7 +152,7 @@
 
     "@http-client-toolkit/core": ["@http-client-toolkit/core@5.0.3", "", { "dependencies": { "@noble/hashes": "2.5.0", "zod": "4.6.7" } }, "sha512-uqsYDZouaRUJyyg4WEVHwDTI0kmEaUECOlhvdWPQog+4+3g3ptgv97XZWp/CIF27vocRTki3S6pG2TxZAN57/g=="],
 
-    "@http-client-toolkit/store-memory": ["@http-client-toolkit/store-memory@5.0.2", "", { "dependencies": { "@http-client-toolkit/core": "5.0.2", "fast-safe-stringify": "^2.1.1", "zod": "^4.6.7" } }, "sha512-FgDmJ+Ex3ANx8G/GrwkQ34ZbQUz7bjsKjUS9OO9fZdvbYhCgPN37hgHEOUAhK33tTdxpASzL7wa5W/lrHMVJZw=="],
+    "@http-client-toolkit/store-memory": ["@http-client-toolkit/store-memory@5.0.3", "", { "dependencies": { "@http-client-toolkit/core": "5.0.3", "fast-safe-stringify": "^2.1.1", "zod": "^4.6.7" } }, "sha512-H7Vxv/b/8ccs2zg5eEyUuHmQAMQnhArUZuhxg9SQRNNA7kukqglzQjCq877oet4brSKIcFkE8pyoF6+b+auFQQ=="],
 
     "@humanfs/core": ["@humanfs/core@0.19.2", "", { "dependencies": { "@humanfs/types": "^0.15.0" } }, "sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA=="],
 
@@ -853,8 +853,6 @@
     "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "@eslint-community/eslint-utils/eslint-visitor-keys": ["eslint-visitor-keys@3.4.3", "", {}, "sha512-wpc+LXeiyiisxPlEkUzU6svyS1frIO3Mgxj1fdy7Pm8Ygzguax2N3Fa/D/ag1WqbOprdI+uY6wMUl8/a2G+iag=="],
-
-    "@http-client-toolkit/store-memory/@http-client-toolkit/core": ["@http-client-toolkit/core@5.0.2", "", { "dependencies": { "zod": "4.6.7" } }, "sha512-IYo7ufhbVzaRpX5PHo0wT6Mdt/aV7hwHxZpM7g7txZcsVMnPXXhG9jguVjAfZRQQrxPyW+uCe8Eh2X49NJukqQ=="],
 
     "eslint-import-resolver-node/debug": ["debug@3.2.7", "", { "dependencies": { "ms": "^2.1.1" } }, "sha512-CFjzYYAi4ThfiQvizrFQevTTXHtnCqWfe7x1AhgEscTz6ZbLbfoLRLPugTQyBth6f8ZERVUSyWHFD/7Wu4t1XQ=="],
 

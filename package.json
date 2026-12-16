@@ -52,7 +52,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",
-    "@http-client-toolkit/store-memory": "5.0.2",
+    "@http-client-toolkit/store-memory": "5.0.3",
     "@size-limit/file": "^14.3.0",
     "@types/node": "26.6.12",
     "@types/pluralize": "^0.0.33",
