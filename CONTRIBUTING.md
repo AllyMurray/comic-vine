@@ -404,33 +404,30 @@ do not trigger another release-event workflow.
 
 ### Validation
 
-On pull requests, dependency audits compare the checked-out dependency graph
-with the exact base commit from the PR event. Both lockfiles are audited against
-the current registry advisories in the same run. Existing findings remain visible
-in the job summary but do not block an incremental security fix. New advisories,
-new affected package versions, increased severity, and newly exposed runtime
-dependencies fail CI. Numeric advisory IDs and dependency path reshuffling do
-not affect the comparison; GHSA IDs, package names, versions and scope do.
-Moving a finding from runtime to development scope is allowed.
+Every pull request must pass `bun audit` for both projects. The required
+`validate (24.x)` and `docs` jobs run the same full audits as the release
+workflow. This includes development and transitive dependencies. A finding
+already present on the base branch blocks merging, including auto-merge.
+If several fixes are needed, combine them in one PR so both audits pass.
 
-The comparison uses temporary lockfile copies and clean audit configuration,
-without installing packages or running their scripts. Registry errors, malformed
-reports and missing baseline data fail CI. The separate
+The PR summary also compares each lockfile with the exact base commit using
+current registry advisories. It distinguishes new or worsened findings from
+existing and resolved ones by GHSA ID, package, version, severity and scope.
+Registry errors, malformed reports and missing baseline data fail CI.
+
+Advisories can change after PR checks pass. The separate
 [`dependency security` workflow](./.github/workflows/dependency-security.yml)
-runs full `bun run audit` checks for both projects on every push to `main`, daily,
-and on manual dispatch. These checks fail while vulnerabilities remain, but run
-independently of build CI so existing findings cannot skip builds and tests on
-`main`. Dependabot alerts continue to track unresolved findings. Keep the full
-audit jobs out of required PR checks; the PR comparison remains the security gate.
+runs both audits on every push to `main`, daily and on manual dispatch,
+independently of build CI. The `release` and `Deploy Docs` workflows call it
+for their own commit. Audit errors and findings block both automatic and
+manual releases and deployments.
 
-Publishing and deployment have a stricter gate: `release` and `Deploy Docs` call
-the same full audit workflow for their own commit and require both SDK and docs
-audits to pass before release work or the docs deployment build can start. This
-includes development and transitive dependencies, applies to automatic and
-manual runs, and blocks on audit errors as well as vulnerability findings.
-Incremental fixes can still pass PR CI and merge while publishing and deployment
-remain blocked until both projects have clean audits. A clean audit means no
-known vulnerabilities were reported by the registry at that time.
+The SDK generator uses Cheerio, whose parser dependencies still require
+`parse5` 7.x. The root override selects 8.1.1 to fix
+[GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84).
+Remove the override once the full Cheerio dependency tree resolves to patched
+versions on its own. Verify that regenerating the SDK leaves `src/` and
+`samples/code-comments/` unchanged.
 
 The docs project temporarily overrides `postcss-nested@6`'s selector parser to
 `^7.1.6` for GHSA-rj75-hqrm-r3gf. The override is limited to that consumer; remove
@@ -448,7 +445,7 @@ Run the policy regression tests with
 All dependency PRs use the existing `ci` workflow, with no path filters. It runs
 frozen installs, lint, source typechecking, tests, builds, ESM/CJS imports,
 exports, browser bundling, declaration tests, size limits and package packing
-using Node 24 for the build tools. Unit tests run once on Bun. Each matrix job then switches to Node 22
+using Node 26 for the build tools. Unit tests run once on Bun. Each matrix job then switches to Node 22
 or 24 for artifact checks and a fresh tarball installation.
 It also checks dependency audits, generated code and the documentation build.
 `bun run test:dependency-policy` uses a local registry to verify both projects
