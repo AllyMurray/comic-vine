@@ -76,7 +76,7 @@ jobs:
         if: matrix.node-version == '24.x'
         run: bun run test
 
-      # Build tools run on Node 24; validate the output on every supported major.
+      # Build tools run on Node 26; validate the output on every supported major.
       - name: Setup test runtime
         uses: actions/setup-node@v7.2.0
         with:
@@ -97,6 +97,11 @@ jobs:
             echo "::error::Generated code is out of date. Run 'bun run sdk:generate && bun run format' and commit the result."
             exit 1
           }
+
+      # A finding shared with the base still blocks release on main.
+      - name: Require a clean SDK audit before merge
+        if: matrix.node-version == '24.x' && github.event_name == 'pull_request'
+        run: bun audit
 
   docs:
     runs-on: ubuntu-latest
@@ -128,3 +133,7 @@ jobs:
 
       - name: Build docs
         run: bun run build
+
+      - name: Require a clean docs audit before merge
+        if: github.event_name == 'pull_request'
+        run: bun audit
