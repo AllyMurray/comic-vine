@@ -5,12 +5,12 @@
     "": {
       "name": "comic-vine-sdk",
       "dependencies": {
-        "@http-client-toolkit/core": "5.0.3",
+        "@http-client-toolkit/core": "5.2.0",
         "zod": "4.6.7",
       },
       "devDependencies": {
         "@changesets/cli": "^3.0.3",
-        "@http-client-toolkit/store-memory": "5.0.3",
+        "@http-client-toolkit/store-memory": "5.2.0",
         "@size-limit/file": "^14.3.0",
         "@types/bun": "1.5.0",
         "@types/node": "26.6.12",
@@ -153,9 +153,9 @@
 
     "@eslint/plugin-kit": ["@eslint/plugin-kit@0.4.1", "", { "dependencies": { "@eslint/core": "^0.17.0", "levn": "^0.4.1" } }, "sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA=="],
 
-    "@http-client-toolkit/core": ["@http-client-toolkit/core@5.0.3", "", { "dependencies": { "@noble/hashes": "2.5.0", "zod": "4.6.7" } }, "sha512-uqsYDZouaRUJyyg4WEVHwDTI0kmEaUECOlhvdWPQog+4+3g3ptgv97XZWp/CIF27vocRTki3S6pG2TxZAN57/g=="],
+    "@http-client-toolkit/core": ["@http-client-toolkit/core@5.2.0", "", { "dependencies": { "@noble/hashes": "2.5.1", "zod": "4.6.7" } }, "sha512-VaRtTL7lZl8xBgYRV3gCGeJ2TFsFiZSVhnOcC8m7J1yEsjWVDuonJ+ZFuQ29p7f58k7w/CqetmSeczjl1Daj1A=="],
 
-    "@http-client-toolkit/store-memory": ["@http-client-toolkit/store-memory@5.0.3", "", { "dependencies": { "@http-client-toolkit/core": "5.0.3", "fast-safe-stringify": "^2.1.1", "zod": "^4.6.7" } }, "sha512-H7Vxv/b/8ccs2zg5eEyUuHmQAMQnhArUZuhxg9SQRNNA7kukqglzQjCq877oet4brSKIcFkE8pyoF6+b+auFQQ=="],
+    "@http-client-toolkit/store-memory": ["@http-client-toolkit/store-memory@5.2.0", "", { "dependencies": { "@http-client-toolkit/core": "5.2.0", "fast-safe-stringify": "^2.1.1", "zod": "^4.6.7" } }, "sha512-8eh3CiIxESm6BfjAa9H4lmiwAQBzQn9rvpBUNWLRYLp+IiD1dKtdrnM9Z78SK2aSTgfIPNb6ucjmBmaRpdGvFw=="],
 
     "@humanfs/core": ["@humanfs/core@0.19.2", "", { "dependencies": { "@humanfs/types": "^0.15.0" } }, "sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA=="],
 
@@ -175,7 +175,7 @@
 
     "@manypkg/tools": ["@manypkg/tools@2.1.2", "", { "dependencies": { "jju": "^1.4.0", "tinyglobby": "^0.2.13", "yaml": "^2.9.0" } }, "sha512-6QEf6yqFbETdwGITKq57aYoPfX/3K8XFNwsAlx0C1M7o8cb79sv1M3w+tWuWvIcSbNqrLF7OD7YpZMVVz335hQ=="],
 
-    "@noble/hashes": ["@noble/hashes@2.5.0", "", {}, "sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA=="],
+    "@noble/hashes": ["@noble/hashes@2.5.1", "", {}, "sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g=="],
 
     "@oxc-project/types": ["@oxc-project/types@0.163.0", "", {}, "sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w=="],
 
