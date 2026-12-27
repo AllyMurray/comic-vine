@@ -87,7 +87,7 @@ Fetches fresh API responses from Comic Vine. Requires the `COMIC_VINE_API_KEY` e
 
 Runs the full generation pipeline (`generate-sdk.ts`):
 
-**Step 0 &mdash; Extract comments:** Parses `documentation.html` with cheerio to extract property descriptions, writes `samples/code-comments/comments.json`.
+**Step 0 &mdash; Extract comments:** Parses `documentation.html` with jsdom to extract property descriptions, writes `samples/code-comments/comments.json`.
 
 **Step 1 &mdash; Extract common types:** Scans all flattened sample responses to identify recurring object shapes that match known common types (ApiResource, SiteResource, Image, Death, etc.).
 
