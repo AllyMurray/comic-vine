@@ -21,7 +21,8 @@
   ],
   "overrides": {
     "postcss-nested@6>postcss-selector-parser": "^7.1.6",
-    "css-what": "8.1.0"
+    "css-what": "8.1.0",
+    "svgo@4>css-select": "7.0.0"
   },
   "workspaces": [
     "."

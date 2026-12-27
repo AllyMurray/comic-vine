@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio';
+import { JSDOM } from 'jsdom';
 import pluralize from 'pluralize';
 import { camelCase, snakeCase } from 'change-case';
 import type { CodeComment, InferredTypeGraph } from './types.js';
@@ -13,65 +13,48 @@ const mapApiNameToSdkName = (input: string): string => {
  * for each resource type.
  */
 export function extractCommentsFromHtml(htmlContent: string): CodeComment[] {
-  const $ = cheerio.load(htmlContent);
-  const $resourceTables = $('h3 + table > tbody');
+  const { document } = new JSDOM(htmlContent).window;
 
-  const resourceMetaCollection: CodeComment[] = [];
-  $resourceTables.each((_i, table) => {
-    let title = '';
-    const fields: CodeComment['fields'] = [];
-    let currentSection = '';
+  return Array.from(
+    document.querySelectorAll('h3 + table > tbody'),
+    (table) => {
+      let title = '';
+      const fields: CodeComment['fields'] = [];
+      let currentSection = '';
 
-    $(table)
-      .children()
-      .each((i, tableRow) => {
-        const $tableRow = $(tableRow);
-
-        // Extract the title from the first row
-        const isTitleRow = i === 0;
-        if (isTitleRow) {
+      for (const [i, row] of Array.from(table.children).entries()) {
+        if (i === 0) {
           const rawTitle = mapApiNameToSdkName(
-            camelCase($tableRow.first().first().text().replace('URL: /', '')),
+            camelCase(row.textContent.replace('URL: /', '')),
           );
           title = pluralize.isSingular(rawTitle)
             ? `${rawTitle}Details`
             : `${pluralize.singular(rawTitle)}ListItem`;
-          return;
+          continue;
         }
 
-        // Comic Vine docs: resource detail tables have 1-column header rows,
-        // resource list tables have 3-column header rows
-        const resourceHeaderRow = 1;
-        const resourceListHeaderRow = 3;
-        const isNewSection = [
-          resourceHeaderRow,
-          resourceListHeaderRow,
-        ].includes($tableRow.children().length);
-        if (isNewSection) {
-          currentSection = camelCase($tableRow.children().first().text());
-          return;
+        // Detail tables use one cell for section headings and lists use three.
+        const cells = row.children;
+        if (cells.length === 1 || cells.length === 3) {
+          currentSection = camelCase(cells[0]!.textContent);
+          continue;
         }
+        if (currentSection !== 'fields') continue;
 
-        // Only collect property descriptions from the "fields" section,
-        // not from "filters" (which describe query parameters)
-        if (currentSection !== 'fields') return;
+        const propertyName = (row.firstElementChild?.textContent ?? '').replace(
+          '_credit',
+          '',
+        );
+        const comment = Array.from(
+          row.querySelectorAll(':nth-child(2)'),
+          (element) => element.textContent,
+        ).join('');
+        fields.push({ propertyName, comment: mapApiNameToSdkName(comment) });
+      }
 
-        const propertyName = $tableRow
-          .children()
-          .first()
-          .text()
-          .replace('_credit', '');
-        const comment = $tableRow.find(':nth-child(2)').text();
-        fields.push({
-          propertyName,
-          comment: mapApiNameToSdkName(comment),
-        });
-      });
-
-    resourceMetaCollection.push({ title, fields });
-  });
-
-  return resourceMetaCollection;
+      return { title, fields };
+    },
+  );
 }
 
 /**
@@ -89,7 +72,7 @@ export function applyComments(
   if (rootComments) {
     for (const prop of graph.rootType.properties) {
       // The HTML docs use e.g. "issue_credits" which is stored as "issues"
-      // after _credit stripping (line 62). Apply the same normalisation to
+      // after _credit stripping. Apply the same normalisation to
       // the API property name so they match.
       const normalised = snakeCase(prop.name).replace('_credit', '');
       const found = rootComments.fields?.find(
