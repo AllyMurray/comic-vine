@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.0.7
+
+### Patch Changes
+
+- Update runtime dependencies since comic-vine-sdk@3.0.6.
+  
+  - `@http-client-toolkit/core` (dependencies): `5.0.2` → `5.0.3`.
+  - Refresh locked runtime dependencies, including transitive resolutions.
+- acda332: Update HTTP Client Toolkit to fix browser request hashing.
+
 ## 3.0.6
 
 ### Patch Changes
