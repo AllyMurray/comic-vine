@@ -126,6 +126,134 @@ for (const [format, ComicVine, errors] of [
     );
   });
 
+  test(`${format} preserves inherited list and sort options`, async (t) => {
+    const client = new ComicVine({ apiKey });
+    const requests = mockRequests(t, page(2, 3, [{ id: 3 }]));
+    const options = Object.create({ limit: 2, offset: 2 });
+    options.sort = Object.create({ field: 'id', direction: 'desc' });
+
+    await client.issue.list(options);
+
+    assert.deepEqual(requests, [
+      ['/api/issues', { limit: '2', offset: '2', sort: 'id:desc' }],
+    ]);
+  });
+
+  test(`${format} rejects list and iteration when an option getter throws`, async (t) => {
+    const client = new ComicVine({ apiKey });
+    const requests = mockRequests(t);
+    const failure = new Error('Invalid limit');
+    const issues = client.issue.list({
+      get limit() {
+        throw failure;
+      },
+    });
+
+    assert.equal(await issues.catch((error) => error), failure);
+    const iterator = issues[Symbol.asyncIterator]();
+    await assert.rejects(iterator.next(), (error) => error === failure);
+    assert.equal((await iterator.next()).done, true);
+    assert.deepEqual(requests, []);
+  });
+
+  test(`${format} captures nested options before iteration starts`, async (t) => {
+    const client = new ComicVine({ apiKey });
+    const requests = mockRequests(
+      t,
+      page(0, 2, [{ id: 1 }]),
+      page(1, 2, [{ id: 2 }]),
+    );
+    const options = {
+      limit: 2,
+      fieldList: ['id'],
+      filter: { name: 'Original' },
+      sort: { field: 'id', direction: 'asc' },
+    };
+    const issues = client.issue.list(options);
+    options.limit = 10;
+    options.fieldList[0] = 'name';
+    options.filter.name = 'Other';
+    options.sort.direction = 'desc';
+
+    const ids = [];
+    for await (const issue of issues) {
+      ids.push(issue.id);
+    }
+
+    assert.deepEqual(ids, [1, 2]);
+    const query = {
+      limit: '2',
+      field_list: 'id',
+      filter: 'name:Original',
+      sort: 'id:asc',
+    };
+    assert.deepEqual(requests, [
+      ['/api/issues', query],
+      ['/api/issues', { ...query, offset: '1' }],
+    ]);
+  });
+
+  test(`${format} ignores a filter added during iteration`, async (t) => {
+    const client = new ComicVine({ apiKey });
+    const requests = mockRequests(
+      t,
+      page(0, 3, [{ id: 1 }, { id: 2 }]),
+      page(2, 3, [{ id: 3 }]),
+    );
+    const options = { limit: 2 };
+    const ids = [];
+    for await (const issue of client.issue.list(options)) {
+      ids.push(issue.id);
+      if (ids.length === 1) options.filter = { name: 'Other' };
+    }
+
+    assert.deepEqual(ids, [1, 2, 3]);
+    assert.deepEqual(requests, [
+      ['/api/issues', { limit: '2' }],
+      ['/api/issues', { limit: '2', offset: '2' }],
+    ]);
+  });
+
+  for (const reportedOffset of [0, 1]) {
+    test(`${format} rejects offset ${reportedOffset} when requesting offset 2`, async (t) => {
+      const client = new ComicVine({ apiKey });
+      const requests = mockRequests(
+        t,
+        page(0, 6, [{ id: 1 }, { id: 2 }]),
+        page(reportedOffset, 6, [{ id: 3 }, { id: 4 }]),
+      );
+      const iterator = client.issue.list({ limit: 2 })[Symbol.asyncIterator]();
+
+      assert.deepEqual((await iterator.next()).value, { id: 1 });
+      assert.deepEqual((await iterator.next()).value, { id: 2 });
+      await assert.rejects(
+        iterator.next(),
+        errors.ComicVineGenericRequestError,
+      );
+      assert.equal((await iterator.next()).done, true);
+      assert.deepEqual(requests, [
+        ['/api/issues', { limit: '2' }],
+        ['/api/issues', { limit: '2', offset: '2' }],
+      ]);
+    });
+  }
+
+  test(`${format} stops on an empty later page even if its offset is stale`, async (t) => {
+    const client = new ComicVine({ apiKey });
+    const requests = mockRequests(
+      t,
+      page(0, 6, [{ id: 1 }, { id: 2 }]),
+      page(0, 6, []),
+    );
+    const ids = [];
+    for await (const issue of client.issue.list({ limit: 2 })) {
+      ids.push(issue.id);
+    }
+
+    assert.deepEqual(ids, [1, 2]);
+    assert.equal(requests.length, 2);
+  });
+
   test(`${format} stops on an empty page even if more results were expected`, async (t) => {
     const client = new ComicVine({ apiKey });
     const requests = mockRequests(t, page(0, 4, []));

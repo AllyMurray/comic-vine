@@ -1,4 +1,5 @@
 import { ResourceType } from './resource-type.js';
+import { ComicVineGenericRequestError } from '../errors/index.js';
 import type {
   RetrieveOptions,
   ListOptions,
@@ -72,16 +73,31 @@ export abstract class BaseResource<
   list<FieldKey extends keyof ResourceListItem>(
     options?: ListOptions<FieldKey, PickFilters<ResourceListItem>>,
   ) {
-    // Proxy the call to this.fetchPage so that we can close over `this`, allowing access in the iterator
+    // Keep the resource instance available inside the async iterator.
     const fetchPage = (opts?: Parameters<typeof this.fetchPage>[0]) =>
       this.fetchPage.call(this, opts);
-    const fetchPagePromise = fetchPage(options);
+
+    // Read options at call time. The async function turns getter failures into
+    // a rejection shared by the promise and the iterator.
+    let query: typeof options;
+    const firstPage = (async () => {
+      const { fieldList, filter, sort } = options ?? {};
+      query = options && {
+        limit: options.limit,
+        offset: options.offset,
+        priority: options.priority,
+        fieldList: fieldList?.slice(),
+        filter: filter && { ...filter },
+        sort: sort && { field: sort.field, direction: sort.direction },
+      };
+      return fetchPage(query);
+    })();
 
     const asyncIterator = {
       async *[Symbol.asyncIterator]() {
+        let response = await firstPage;
         const defaultPageSize = 100;
-        const limit = options?.limit ?? defaultPageSize;
-        let response = await fetchPagePromise;
+        const limit = query?.limit ?? defaultPageSize;
 
         while (true) {
           for (const resource of response.data) {
@@ -96,16 +112,17 @@ export abstract class BaseResource<
             break;
           }
 
-          response = await fetchPage({ ...options, limit, offset });
+          response = await fetchPage({ ...query, limit, offset });
+          if (response.offset < offset) {
+            if (response.data.length === 0) break;
+            throw new ComicVineGenericRequestError(
+              `Requested offset ${offset}, received ${response.offset}`,
+            );
+          }
         }
       },
     };
 
-    const promiseWithAsyncIterator = Object.assign(
-      fetchPagePromise,
-      asyncIterator,
-    );
-
-    return promiseWithAsyncIterator;
+    return Object.assign(firstPage, asyncIterator);
   }
 }

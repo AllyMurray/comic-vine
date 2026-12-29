@@ -14,7 +14,10 @@ import expectedAutoPaginationResponseLimit50 from '../__mocks__/expected-respons
 import expectedAutoPaginationResponseNoLimitNoOffset from '../__mocks__/expected-responses/issue-list-auto-pagination-no-limit-or-offset.json';
 import expectedListResult from '../__mocks__/expected-responses/issue-list.json';
 
-import { ComicVineUrlFormatError } from '../errors/index.js';
+import {
+  ComicVineGenericRequestError,
+  ComicVineUrlFormatError,
+} from '../errors/index.js';
 import {
   comicVineResponseTransformer,
   comicVineResponseHandler,
@@ -116,6 +119,15 @@ describe('Issue', () => {
   });
 
   describe('list', () => {
+    const page = (offset: number, total: number, ids: Array<number>) => ({
+      status_code: 1,
+      limit: 2,
+      offset,
+      number_of_page_results: ids.length,
+      number_of_total_results: total,
+      results: ids.map((id) => ({ id })),
+    });
+
     it('should return pagination details and a list of issues when a successful request is made', async () => {
       // Arrange
       mockResponse('/issues?format=json&api_key=mock-api-key', apiListResponse);
@@ -256,6 +268,61 @@ describe('Issue', () => {
 
       // Assert
       expect(result).toEqual(expectedResult);
+    });
+
+    it('propagates a filter getter failure through the iterator without retrying', async () => {
+      const issue = new Issue(httpClient, urlBuilder);
+      const failure = new Error('Invalid filter');
+      let reads = 0;
+      const issues = issue.list({
+        filter: {
+          get name(): string {
+            reads++;
+            throw failure;
+          },
+        },
+      });
+
+      const iterator = issues[Symbol.asyncIterator]();
+      await rejects(iterator.next(), (error: unknown) => error === failure);
+      expect(reads).toBe(1);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('keeps separate queries when two lists share an options object', async () => {
+      const path = '/issues?format=json&api_key=mock-api-key&limit=2';
+      mockResponse(`${path}&filter=name%3AAlpha`, page(0, 3, [1, 2]));
+      mockResponse(`${path}&filter=name%3ABeta`, page(0, 1, [4]));
+      mockResponse(`${path}&offset=2&filter=name%3AAlpha`, page(2, 3, [3]));
+
+      const issue = new Issue(httpClient, urlBuilder);
+      const options = { limit: 2, filter: { name: 'Alpha' } };
+      const alpha = issue.list(options);
+      await alpha;
+      options.filter.name = 'Beta';
+      const beta = await issue.list(options);
+
+      const ids = [];
+      for await (const item of alpha) {
+        ids.push(item.id);
+      }
+      expect(ids).toEqual([1, 2, 3]);
+      expect(beta.data.map((item) => item.id)).toEqual([4]);
+    });
+
+    it('rejects a repeated page after advancing through short pages', async () => {
+      const path = '/issues?format=json&api_key=mock-api-key&limit=2&offset=';
+      mockResponse(`${path}7`, page(7, 10, [8]));
+      mockResponse(`${path}8`, page(8, 10, [9]));
+      mockResponse(`${path}9`, page(8, 10, [9]));
+
+      const issue = new Issue(httpClient, urlBuilder);
+      const issues = issue.list({ limit: 2, offset: 7 });
+      const iterator = issues[Symbol.asyncIterator]();
+      expect((await iterator.next()).value?.id).toBe(8);
+      expect((await iterator.next()).value?.id).toBe(9);
+      await rejects(iterator.next(), ComicVineGenericRequestError);
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
     });
 
     it('should throw a ComicVineUrlFormatError when using `for await of`', async () => {
