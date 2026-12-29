@@ -139,6 +139,23 @@ for (const [format, ComicVine, errors] of [
     ]);
   });
 
+  test(`${format} rejects list and iteration when an option getter throws`, async (t) => {
+    const client = new ComicVine({ apiKey });
+    const requests = mockRequests(t);
+    const failure = new Error('Invalid limit');
+    const issues = client.issue.list({
+      get limit() {
+        throw failure;
+      },
+    });
+
+    assert.equal(await issues.catch((error) => error), failure);
+    const iterator = issues[Symbol.asyncIterator]();
+    await assert.rejects(iterator.next(), (error) => error === failure);
+    assert.equal((await iterator.next()).done, true);
+    assert.deepEqual(requests, []);
+  });
+
   test(`${format} captures nested options before iteration starts`, async (t) => {
     const client = new ComicVine({ apiKey });
     const requests = mockRequests(

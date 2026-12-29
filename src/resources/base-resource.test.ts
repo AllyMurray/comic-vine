@@ -270,6 +270,25 @@ describe('Issue', () => {
       expect(result).toEqual(expectedResult);
     });
 
+    it('propagates a filter getter failure through the iterator without retrying', async () => {
+      const issue = new Issue(httpClient, urlBuilder);
+      const failure = new Error('Invalid filter');
+      let reads = 0;
+      const issues = issue.list({
+        filter: {
+          get name(): string {
+            reads++;
+            throw failure;
+          },
+        },
+      });
+
+      const iterator = issues[Symbol.asyncIterator]();
+      await rejects(iterator.next(), (error: unknown) => error === failure);
+      expect(reads).toBe(1);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
     it('keeps separate queries when two lists share an options object', async () => {
       const path = '/issues?format=json&api_key=mock-api-key&limit=2';
       mockResponse(`${path}&filter=name%3AAlpha`, page(0, 3, [1, 2]));

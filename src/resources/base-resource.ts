@@ -73,27 +73,31 @@ export abstract class BaseResource<
   list<FieldKey extends keyof ResourceListItem>(
     options?: ListOptions<FieldKey, PickFilters<ResourceListItem>>,
   ) {
-    // Read each option once, including values supplied by prototype getters.
-    const { fieldList, filter, sort } = options ?? {};
-    const query = options && {
-      limit: options.limit,
-      offset: options.offset,
-      priority: options.priority,
-      fieldList: fieldList?.slice(),
-      filter: filter && { ...filter },
-      sort: sort && { field: sort.field, direction: sort.direction },
-    };
-
-    // Proxy the call to this.fetchPage so that we can close over `this`, allowing access in the iterator
+    // Keep the resource instance available inside the async iterator.
     const fetchPage = (opts?: Parameters<typeof this.fetchPage>[0]) =>
       this.fetchPage.call(this, opts);
-    const fetchPagePromise = fetchPage(query);
+
+    // Read options at call time. The async function turns getter failures into
+    // a rejection shared by the promise and the iterator.
+    let query: typeof options;
+    const firstPage = (async () => {
+      const { fieldList, filter, sort } = options ?? {};
+      query = options && {
+        limit: options.limit,
+        offset: options.offset,
+        priority: options.priority,
+        fieldList: fieldList?.slice(),
+        filter: filter && { ...filter },
+        sort: sort && { field: sort.field, direction: sort.direction },
+      };
+      return fetchPage(query);
+    })();
 
     const asyncIterator = {
       async *[Symbol.asyncIterator]() {
+        let response = await firstPage;
         const defaultPageSize = 100;
         const limit = query?.limit ?? defaultPageSize;
-        let response = await fetchPagePromise;
 
         while (true) {
           for (const resource of response.data) {
@@ -119,11 +123,6 @@ export abstract class BaseResource<
       },
     };
 
-    const promiseWithAsyncIterator = Object.assign(
-      fetchPagePromise,
-      asyncIterator,
-    );
-
-    return promiseWithAsyncIterator;
+    return Object.assign(firstPage, asyncIterator);
   }
 }
