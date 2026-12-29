@@ -79,7 +79,16 @@ console.log(`Found ${spiderCharacters.length} Spider characters`);
 
 ## How Auto Pagination Works
 
-- Automatically fetches subsequent pages when the current page is exhausted
-- Works with any filter or field selection options
-- Memory efficient — processes one item at a time
-- Respects rate limits and caching automatically
+`list()` captures the query when you call it. You can reuse or change the options
+object, including its filter, sort order and field list, without affecting an
+existing iterator.
+
+The iterator fetches the next page only after you consume the current one. It
+advances by the number of results returned, even when a page is shorter than
+the requested limit. An empty page ends iteration.
+
+If a later page contains results but reports an offset lower than the one
+requested, the iterator throws `ComicVineGenericRequestError` before yielding
+any items from that page. This prevents repeated requests and duplicate results.
+
+Rate limits and caching apply to each request.

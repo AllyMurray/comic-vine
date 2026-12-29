@@ -1,4 +1,5 @@
 import { ResourceType } from './resource-type.js';
+import { ComicVineGenericRequestError } from '../errors/index.js';
 import type {
   RetrieveOptions,
   ListOptions,
@@ -72,15 +73,26 @@ export abstract class BaseResource<
   list<FieldKey extends keyof ResourceListItem>(
     options?: ListOptions<FieldKey, PickFilters<ResourceListItem>>,
   ) {
+    // Read each option once, including values supplied by prototype getters.
+    const { fieldList, filter, sort } = options ?? {};
+    const query = options && {
+      limit: options.limit,
+      offset: options.offset,
+      priority: options.priority,
+      fieldList: fieldList?.slice(),
+      filter: filter && { ...filter },
+      sort: sort && { field: sort.field, direction: sort.direction },
+    };
+
     // Proxy the call to this.fetchPage so that we can close over `this`, allowing access in the iterator
     const fetchPage = (opts?: Parameters<typeof this.fetchPage>[0]) =>
       this.fetchPage.call(this, opts);
-    const fetchPagePromise = fetchPage(options);
+    const fetchPagePromise = fetchPage(query);
 
     const asyncIterator = {
       async *[Symbol.asyncIterator]() {
         const defaultPageSize = 100;
-        const limit = options?.limit ?? defaultPageSize;
+        const limit = query?.limit ?? defaultPageSize;
         let response = await fetchPagePromise;
 
         while (true) {
@@ -96,7 +108,13 @@ export abstract class BaseResource<
             break;
           }
 
-          response = await fetchPage({ ...options, limit, offset });
+          response = await fetchPage({ ...query, limit, offset });
+          if (response.offset < offset) {
+            if (response.data.length === 0) break;
+            throw new ComicVineGenericRequestError(
+              `Requested offset ${offset}, received ${response.offset}`,
+            );
+          }
         }
       },
     };
