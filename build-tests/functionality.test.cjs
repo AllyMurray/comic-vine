@@ -1,7 +1,6 @@
 /**
- * Test basic functionality of built artifacts
- * This file validates that the built package works as expected.
- * Enhanced with patterns from comic-vine-playground to test all 19 resources.
+ * Check client construction and method availability on all 19 resources.
+ * requests.test.mjs exercises the built clients against mocked HTTP responses.
  */
 
 async function testFunctionality() {
