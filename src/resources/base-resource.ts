@@ -81,7 +81,6 @@ export abstract class BaseResource<
       async *[Symbol.asyncIterator]() {
         const defaultPageSize = 100;
         const limit = options?.limit ?? defaultPageSize;
-        let page = options?.offset ? options.offset / limit + 1 : 1;
         let response = await fetchPagePromise;
 
         while (true) {
@@ -89,17 +88,15 @@ export abstract class BaseResource<
             yield resource;
           }
 
+          const offset = response.offset + response.numberOfPageResults;
           if (
-            response.limit + response.offset >=
-            response.numberOfTotalResults
+            !response.numberOfPageResults ||
+            offset >= response.numberOfTotalResults
           ) {
             break;
           }
 
-          response = await fetchPage({
-            limit,
-            offset: response.numberOfPageResults * page++,
-          });
+          response = await fetchPage({ ...options, limit, offset });
         }
       },
     };

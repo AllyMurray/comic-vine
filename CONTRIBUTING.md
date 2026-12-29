@@ -326,11 +326,17 @@ command for TS6 consumer checks. Both compilers are development dependencies.
 
 `bun run test:build:types` checks the built package with both TS6 and TS7,
 including the exact-type and assignability contracts in `build-tests/api-types.ts`.
-`bun run test:build` validates ESM/CommonJS exports, browser bundling, public
-declarations and size limits. `bun run test:package` installs the actual tarball
-in a temporary consumer project and exercises its ESM and CommonJS exports.
-CI runs unit tests with Bun and validates the built and packed artifacts on
-Node 22 and 24.
+
+- `bun run test` runs the source tests in `src` with Bun.
+- `bun run test:build` builds the SDK and checks its exports, browser bundle,
+  declarations and size. It also runs `test:build:requests`, which exercises
+  retrieval, manual and automatic pagination, and error handling through both
+  built entry points. These tests mock HTTP requests and need no API key or
+  network access.
+- `bun run test:package` installs the actual tarball in a temporary consumer
+  project and exercises its ESM and CommonJS exports.
+
+CI validates the built and packed artifacts on Node 22 and 24.
 
 ### Tooling updates
 
